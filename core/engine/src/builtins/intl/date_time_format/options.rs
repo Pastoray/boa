@@ -180,7 +180,7 @@ pub(super) struct FormatOptions {
     year: Option<Year>,                                // Y -> Maps to DateField
     month: Option<Month>,                              // M -> Maps to DateField
     day: Option<Day>,                                  // D -> Maps to DateField
-    day_period: Option<DayPeriod>,                     // a -> ???
+    day_period: Option<DayPeriod>,                     // a -> See `time_parts`
     hour: Option<Hour>,                                // Maps to TimePrecision
     minute: Option<Minute>,                            // Maps to TimePrecision
     second: Option<Second>,                            // Maps to TimePrecision
@@ -228,6 +228,37 @@ impl FormatOptions {
 
     pub(super) fn fractional_second_digits(&self) -> Option<SubsecondDigits> {
         self.fractional_second_digits
+    }
+
+    pub(super) fn day_period(&self) -> Option<DayPeriod> {
+        self.day_period
+    }
+
+    /// Returns the requested fields if they're a subset of the time fields
+    /// that ICU4X cannot express with a [`TimePrecision`].
+    pub(super) fn partial_time(&self) -> Option<PartialTime> {
+        if self.has_date_defaults()
+            || self.era.is_some()
+            || self.hour.is_some()
+            || self.time_zone_name.is_some()
+        {
+            return None;
+        }
+
+        let minute = self.minute.is_some();
+        let fraction = self.fractional_second_digits.is_some();
+        // A fraction cannot follow a minute without the second in between.
+        let second = self.second.is_some() || (minute && fraction);
+
+        if minute || second || fraction {
+            Some(PartialTime::WithoutHour {
+                minute,
+                second,
+                fraction,
+            })
+        } else {
+            self.day_period.map(|_| PartialTime::DayPeriodOnly)
+        }
     }
 
     pub(super) fn set_date_defaults(&mut self) {
@@ -333,7 +364,8 @@ impl FormatOptions {
             (_h, _m, Some(_s), None) => Some(TimePrecision::Second),
             (_h, Some(_m), None, None) => Some(TimePrecision::Minute),
             (Some(_h), None, None, None) => Some(TimePrecision::Hour),
-            (None, None, None, None) => None,
+            // A lone `dayPeriod` is extracted from a formatted hour.
+            (None, None, None, None) => self.partial_time().map(|_| TimePrecision::Hour),
         }
     }
 
@@ -341,6 +373,19 @@ impl FormatOptions {
     pub(super) fn to_zone_style(&self) -> Option<ZoneStyle> {
         self.time_zone_name.map(TimeZoneName::to_zone_style)
     }
+}
+
+/// Time-only requests whose output is a subset of what ICU4X formats.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum PartialTime {
+    /// Some of the minute, second and fractional second, without the hour.
+    WithoutHour {
+        minute: bool,
+        second: bool,
+        fraction: bool,
+    },
+    /// `dayPeriod` on its own.
+    DayPeriodOnly,
 }
 
 // ==== Format Options ====
