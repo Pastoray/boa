@@ -77,7 +77,8 @@ once_cell = { version = "1.21.4", default-features = false }
 oneshot = "0.2.1"
 phf = { version = "0.14.0", default-features = false }
 regex = "1.13.2"
-regress = { version = "0.12.0", features = ["utf16"] }
+# TODO: go back to a crates.io version once regress releases the non-Unicode case folding fix.
+regress = { git = "https://github.com/ridiculousfish/regress", rev = "a0dceab168056b9e7ab72d6478886f421bb48af8", features = ["utf16"] }
 reqwest = { version = "0.13.5", default-features = false, features = [
     "rustls-no-provider",
 ] }

@@ -278,3 +278,16 @@ fn regexp_no_panic_on_empty_class_quantifier() {
     // It should return null without panicking.
     run_test_actions([TestAction::assert_eq("/[]*1/u.exec()", JsValue::null())]);
 }
+
+#[test]
+fn regexp_ignore_case_without_unicode_mode_does_not_fold_to_ascii() {
+    // Regression test for https://github.com/boa-dev/boa/issues/5570
+    run_test_actions([
+        TestAction::assert(r"!/^s$/i.test('\u017f')"),
+        TestAction::assert(r"!/^[a-z]$/i.test('\u017f')"),
+        TestAction::assert(r"!/^(s)\1$/i.test('s\u017f')"),
+        TestAction::assert(r"!/^k$/i.test('\u212a')"),
+        TestAction::assert(r"/^s$/iu.test('\u017f')"),
+        TestAction::assert(r"/^s$/iv.test('\u017f')"),
+    ]);
+}
